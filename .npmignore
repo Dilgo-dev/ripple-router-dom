@@ -1,0 +1,30 @@
+# Development files
+node_modules/
+.git/
+.gitignore
+.DS_Store
+
+# Examples and tests
+examples/
+test/
+tests/
+*.test.js
+*.test.ts
+*.spec.js
+*.spec.ts
+
+# Build artifacts
+dist/
+build/
+*.log
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Misc
+.env
+.env.local
+coverage/
