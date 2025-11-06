@@ -1,0 +1,243 @@
+import { track, effect, Context, on } from 'ripple';
+import type { Component } from 'ripple';
+
+// ============================================================================
+// Router Context
+// ============================================================================
+
+interface RouterContextValue {
+    pathname: any;
+    params: any;
+}
+
+const RouterContext = new Context<RouterContextValue | null>(null);
+
+// ============================================================================
+// Route Matching Utilities
+// ============================================================================
+
+/**
+ * Converts a path pattern to a regex and extracts parameter names
+ * @param pattern - Path pattern (e.g., "/user/:id/posts/:postId")
+ * @returns Object with regex and parameter names
+ * @example
+ * pathToRegex("/user/:id") // => { regex: /^\/user\/([^\/]+)$/, paramNames: ['id'] }
+ */
+function pathToRegex(pattern: string): { regex: RegExp; paramNames: string[] } {
+    const paramNames: string[] = [];
+
+    const regexPattern = pattern
+        .replace(/:[^\/]+/g, (match) => {
+            paramNames.push(match.slice(1));
+            return '([^\\/]+)';
+        })
+        .replace(/\//g, '\\/');
+
+    return {
+        regex: new RegExp(`^${regexPattern}$`),
+        paramNames
+    };
+}
+
+/**
+ * Checks if a pathname matches a pattern and extracts parameters
+ * @param pathname - Current pathname to match
+ * @param pattern - Path pattern to match against
+ * @returns Match result with extracted parameters
+ */
+function matchPath(pathname: string, pattern: string): { match: boolean; params: Record<string, string> } {
+    if (!pattern.includes(':')) {
+        return {
+            match: pathname === pattern,
+            params: {}
+        };
+    }
+
+    const { regex, paramNames } = pathToRegex(pattern);
+    const match = pathname.match(regex);
+
+    if (!match) {
+        return { match: false, params: {} };
+    }
+
+    const params: Record<string, string> = {};
+    paramNames.forEach((name, index) => {
+        params[name] = match[index + 1];
+    });
+
+    return { match: true, params };
+}
+
+// ============================================================================
+// Public API - Hooks
+// ============================================================================
+
+/**
+ * Hook to access the router context
+ * @returns Router context with pathname and params
+ * @throws Error if used outside a Router component
+ * @example
+ * const router = useRouter();
+ * const userId = router.@params.id;
+ */
+export function useRouter(): RouterContextValue {
+    const context = RouterContext.get();
+    if (!context) {
+        throw new Error('useRouter must be used within a Router component');
+    }
+    return context;
+}
+
+// ============================================================================
+// Public API - Navigation
+// ============================================================================
+
+let currentRouterContext: RouterContextValue | null = null;
+
+/**
+ * Programmatically navigate to a new path
+ * @param path - Destination path
+ * @throws Error if called outside a Router context
+ * @example
+ * navigate('/dashboard');
+ */
+export function navigate(path: string): void {
+    if (!currentRouterContext) {
+        throw new Error('navigate can only be called within a Router context');
+    }
+
+    window.history.pushState({}, '', path);
+    currentRouterContext.@pathname = path;
+}
+
+// ============================================================================
+// Public API - Components
+// ============================================================================
+
+/**
+ * Router component that manages navigation state
+ * Provides routing context to child components
+ * @param children - Child components
+ * @example
+ * <Router>
+ *   <Route path="/" component={Home} />
+ * </Router>
+ */
+export component Router({ children }: { children: Component }) {
+    let pathname = track(window.location.pathname);
+    let params = track<Record<string, string>>({});
+
+    const routerValue: RouterContextValue = { pathname, params };
+
+    currentRouterContext = routerValue;
+
+    effect(() => {
+        const cleanup = on(window, 'popstate', () => {
+            @pathname = window.location.pathname;
+        });
+        return cleanup;
+    });
+
+    RouterContext.set(routerValue);
+
+    <div data-router="true">
+        <children />
+    </div>
+}
+
+interface RouteProps {
+    path: string;
+    component: Component;
+    exact?: boolean;
+}
+
+/**
+ * Route component that renders a component when the path matches
+ * Supports dynamic parameters using :param syntax
+ * @param path - Path pattern to match
+ * @param component - Component to render when matched
+ * @param exact - Whether to match exactly (default: true)
+ * @example
+ * <Route path="/user/:id" component={UserProfile} />
+ */
+export component Route({ path, component: ComponentToRender, exact = true }: RouteProps) {
+    const router = useRouter();
+
+    let matchResult = track(() => matchPath(router.@pathname, path));
+
+    effect(() => {
+        const result = @matchResult;
+        if (result.match) {
+            router.@params = result.params;
+        }
+    });
+
+    if (@matchResult.match) {
+        <ComponentToRender />
+    }
+}
+
+interface LinkProps {
+    to: string;
+    children: Component;
+    class?: string;
+    activeClass?: string;
+}
+
+/**
+ * Link component for client-side navigation
+ * Automatically applies active class when current path matches
+ * @param to - Destination path
+ * @param children - Link content
+ * @param class - CSS classes for the link
+ * @param activeClass - CSS class applied when link is active (default: 'active')
+ * @example
+ * <Link to="/about" activeClass="active">{"About"}</Link>
+ */
+export component Link({ to, children, class: className = '', activeClass = 'active' }: LinkProps) {
+    const router = useRouter();
+
+    const handleClick = (e: MouseEvent) => {
+        e.preventDefault();
+        navigate(to);
+    };
+
+    let finalClass = track(() => {
+        const isActive = router.@pathname === to;
+        return isActive ? `${className} ${activeClass}`.trim() : className;
+    });
+
+    <a href={to} onClick={handleClick} class={@finalClass}>
+        <children />
+    </a>
+}
+
+interface NavigateProps {
+    to: string;
+    replace?: boolean;
+}
+
+/**
+ * Navigate component for programmatic redirects
+ * Executes navigation on mount
+ * @param to - Destination path
+ * @param replace - Replace current history entry instead of pushing (default: false)
+ * @example
+ * <Navigate to="/login" />
+ * <Navigate to="/dashboard" replace={true} />
+ */
+export component Navigate({ to, replace = false }: NavigateProps) {
+    effect(() => {
+        if (replace) {
+            window.history.replaceState({}, '', to);
+        } else {
+            window.history.pushState({}, '', to);
+        }
+
+        if (currentRouterContext) {
+            currentRouterContext.@pathname = to;
+        }
+    });
+
+    <div style={{ display: 'none' }}>{''}</div>
+}
