@@ -1,0 +1,135 @@
+import { Router, Route, Link, useRouter, navigate } from '../../src/index.ripple';
+
+// ============================================================================
+// Page Components
+// ============================================================================
+
+component Home() {
+    <div>
+        <h1>{"Home Page"}</h1>
+        <p>{"Welcome to ripple-router-dom!"}</p>
+        <p>{"Click the links above to navigate between pages."}</p>
+    </div>
+}
+
+component About() {
+    <div>
+        <h1>{"About Page"}</h1>
+        <p>{"This is a demo of ripple-router-dom."}</p>
+        <p>{"A declarative routing library for RippleJS, inspired by react-router-dom."}</p>
+    </div>
+}
+
+component UserProfile() {
+    const router = useRouter();
+    const userId = router.@params.id;
+
+    <div>
+        <h1>{"User Profile"}</h1>
+        <p>{`User ID: ${userId || 'unknown'}`}</p>
+        <p>{"This demonstrates dynamic route parameters!"}</p>
+
+        <div style={{ marginTop: '20px' }}>
+            <button onClick={() => navigate('/user/123')}>
+                {"View User 123"}
+            </button>
+            {" "}
+            <button onClick={() => navigate('/user/456')}>
+                {"View User 456"}
+            </button>
+        </div>
+    </div>
+}
+
+component NotFound() {
+    <div>
+        <h1>{"404 - Page Not Found"}</h1>
+        <p>{"The page you're looking for doesn't exist."}</p>
+        <button onClick={() => navigate('/')}>
+            {"Go Home"}
+        </button>
+    </div>
+}
+
+// ============================================================================
+// Navigation Component
+// ============================================================================
+
+component Navigation() {
+    <style>
+        nav {
+            background: #2c3e50;
+            padding: 1rem 2rem;
+            margin-bottom: 2rem;
+        }
+
+        nav a {
+            color: white;
+            text-decoration: none;
+            margin-right: 2rem;
+            padding: 0.5rem 1rem;
+            border-radius: 4px;
+            transition: background 0.3s;
+        }
+
+        nav a:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        nav a.active {
+            background: #3498db;
+            font-weight: bold;
+        }
+    </style>
+
+    <nav>
+        <Link to="/" activeClass="active">{"Home"}</Link>
+        <Link to="/about" activeClass="active">{"About"}</Link>
+        <Link to="/user/123" activeClass="active">{"User Profile"}</Link>
+    </nav>
+}
+
+// ============================================================================
+// Main App Component
+// ============================================================================
+
+export component App() {
+    <style>
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 0 20px;
+        }
+
+        h1 {
+            color: #2c3e50;
+        }
+
+        button {
+            background: #3498db;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background 0.3s;
+        }
+
+        button:hover {
+            background: #2980b9;
+        }
+    </style>
+
+    <div>
+        <Router>
+            <Navigation />
+
+            <div class="container">
+                <Route path="/" component={Home} />
+                <Route path="/about" component={About} />
+                <Route path="/user/:id" component={UserProfile} />
+            </div>
+        </Router>
+    </div>
+}
